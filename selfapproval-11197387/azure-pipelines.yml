@@ -1,0 +1,39 @@
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [selfapproval-11197387/*]
+
+pr:
+  branches:
+    include: [main]
+  paths:
+    include: [selfapproval-11197387/*]
+
+stages:
+- stage: Info
+  jobs:
+  - job: info
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - checkout: none
+    - script: |
+        echo "Build.Reason=$(Build.Reason)"
+        echo "RequestedFor=$(Build.RequestedFor) <$(Build.RequestedForEmail)> id=$(Build.RequestedForId)"
+        echo "QueuedBy=$(Build.QueuedBy) id=$(Build.QueuedById)"
+        echo "SourceVersionAuthor=$(Build.SourceVersionAuthor)"
+        echo "SourceVersion=$(Build.SourceVersion) SourceBranch=$(Build.SourceBranch)"
+
+- stage: Deploy
+  dependsOn: Info
+  jobs:
+  - deployment: deploy
+    environment: i11197387-prod
+    pool:
+      vmImage: ubuntu-latest
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - script: echo deployed
