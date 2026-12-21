@@ -36,4 +36,17 @@ stages:
       runOnce:
         deploy:
           steps:
+          - pwsh: |
+              $h = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+              $base = "$(System.CollectionUri)$(System.TeamProject)"
+              $tl = (Invoke-RestMethod "$base/_apis/build/builds/$(Build.BuildId)/timeline?api-version=7.1" -Headers $h).records
+              $stage = $tl | Where-Object { $_.type -eq 'Stage' -and $_.identifier -eq 'Deploy' }
+              $cp = $tl | Where-Object { $_.type -eq 'Checkpoint' -and $_.parentId -eq $stage.id }
+              $ap = $tl | Where-Object { $_.type -eq 'Checkpoint.Approval' -and $_.parentId -eq $cp.id }
+              $a = Invoke-RestMethod "$base/_apis/pipelines/approvals/$($ap.id)?`$expand=steps&api-version=7.1" -Headers $h
+              $a.steps | Where-Object status -eq 'approved' | ForEach-Object { "Approved by: $($_.actualApprover.displayName) <$($_.actualApprover.uniqueName)>" }
+              "Blocked: $(($a.blockedApprovers | ForEach-Object displayName) -join ', ')"
+            displayName: Read approver
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
           - script: echo deployed
